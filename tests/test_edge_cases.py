@@ -58,6 +58,15 @@ class IdempotencyLedgerTests(unittest.TestCase):
         with self.assertRaises(LostLease):
             self.ledger.complete(stale, status=200, headers={}, body=b"ok", now=11)
 
+    def test_fractional_status_does_not_complete_pending_claim(self):
+        decision = self.ledger.claim("key-3", self.fingerprint, now=10)
+        with self.assertRaises(ValueError):
+            self.ledger.complete(decision.lease, status=200.5, headers={}, body=b"ok", now=11)
+        self.assertIs(self.ledger.claim("key-3", self.fingerprint).kind, DecisionKind.IN_PROGRESS)
+        self.ledger.complete(decision.lease, status=201, headers={}, body=b"ok", now=12)
+        replay = self.ledger.claim("key-3", self.fingerprint)
+        self.assertEqual(replay.response.status, 201)
+
     def test_fingerprint_includes_method_target_and_principal(self):
         base = request_fingerprint("POST", "/orders", b"same", principal="a")
         self.assertNotEqual(base, request_fingerprint("PUT", "/orders", b"same", principal="a"))

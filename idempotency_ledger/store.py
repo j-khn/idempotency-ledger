@@ -129,8 +129,8 @@ class SQLiteIdempotencyLedger:
         body: bytes,
         now: float | None = None,
     ) -> None:
-        if not 100 <= status <= 599:
-            raise ValueError("status must be an HTTP status code")
+        if not isinstance(status, int) or not 100 <= status <= 599:
+            raise ValueError("status must be an integer HTTP status code")
         if not isinstance(body, bytes):
             raise TypeError("body must be bytes")
         current = time.time() if now is None else now

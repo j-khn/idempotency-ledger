@@ -35,6 +35,7 @@ Completed requests replay the stored status, headers, and body. A duplicate whil
 - A process crash leaves an inspectable pending row instead of silently repeating unknown work.
 - Only the claim owner can complete or abandon a pending row.
 - Response bytes are replayed without JSON re-serialization.
+- Non-integer HTTP statuses are rejected before a claim is completed.
 
 ## Install
 
