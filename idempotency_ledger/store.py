@@ -133,8 +133,14 @@ class SQLiteIdempotencyLedger:
             raise ValueError("status must be an integer HTTP status code")
         if not isinstance(body, bytes):
             raise TypeError("body must be bytes")
+        response_headers = dict(headers)
+        if any(
+            not isinstance(name, str) or not isinstance(value, str)
+            for name, value in response_headers.items()
+        ):
+            raise TypeError("header names and values must be strings")
         current = time.time() if now is None else now
-        serialized = json.dumps(dict(headers), sort_keys=True, separators=(",", ":"))
+        serialized = json.dumps(response_headers, sort_keys=True, separators=(",", ":"))
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")

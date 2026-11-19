@@ -36,6 +36,7 @@ Completed requests replay the stored status, headers, and body. A duplicate whil
 - Only the claim owner can complete or abandon a pending row.
 - Response bytes are replayed without JSON re-serialization.
 - Non-integer HTTP statuses are rejected before a claim is completed.
+- Response header names and values must be strings before a claim is completed.
 
 ## Install
 

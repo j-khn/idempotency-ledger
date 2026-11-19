@@ -67,6 +67,25 @@ class IdempotencyLedgerTests(unittest.TestCase):
         replay = self.ledger.claim("key-3", self.fingerprint)
         self.assertEqual(replay.response.status, 201)
 
+    def test_non_string_headers_do_not_complete_pending_claim(self):
+        decision = self.ledger.claim("key-4", self.fingerprint, now=10)
+        for headers in ({"retry-after": 1}, {1: "retry-after"}):
+            with self.subTest(headers=headers):
+                with self.assertRaises(TypeError):
+                    self.ledger.complete(
+                        decision.lease, status=200, headers=headers, body=b"ok", now=11
+                    )
+                self.assertIs(
+                    self.ledger.claim("key-4", self.fingerprint).kind,
+                    DecisionKind.IN_PROGRESS,
+                )
+
+        self.ledger.complete(
+            decision.lease, status=200, headers={"retry-after": "1"}, body=b"ok", now=12
+        )
+        replay = self.ledger.claim("key-4", self.fingerprint)
+        self.assertEqual(replay.response.headers, {"retry-after": "1"})
+
     def test_fingerprint_includes_method_target_and_principal(self):
         base = request_fingerprint("POST", "/orders", b"same", principal="a")
         self.assertNotEqual(base, request_fingerprint("PUT", "/orders", b"same", principal="a"))
