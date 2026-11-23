@@ -52,7 +52,8 @@ def request_fingerprint(
 ) -> str:
     if not isinstance(body, bytes):
         raise TypeError("body must be bytes")
-    parts = [method.upper().encode(), target.encode(), principal.encode(), body]
+    # HTTP method tokens are case-sensitive, so preserve the caller's exact token.
+    parts = [method.encode(), target.encode(), principal.encode(), body]
     framed = b"".join(len(part).to_bytes(8, "big") + part for part in parts)
     return hashlib.sha256(framed).hexdigest()
 

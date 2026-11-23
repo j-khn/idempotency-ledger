@@ -92,6 +92,12 @@ class IdempotencyLedgerTests(unittest.TestCase):
         self.assertNotEqual(base, request_fingerprint("POST", "/other", b"same", principal="a"))
         self.assertNotEqual(base, request_fingerprint("POST", "/orders", b"same", principal="b"))
 
+    def test_fingerprint_preserves_case_sensitive_method_token(self):
+        self.assertNotEqual(
+            request_fingerprint("GET", "/orders", b""),
+            request_fingerprint("get", "/orders", b""),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
