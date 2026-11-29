@@ -58,6 +58,30 @@ class IdempotencyLedgerTests(unittest.TestCase):
         with self.assertRaises(LostLease):
             self.ledger.complete(stale, status=200, headers={}, body=b"ok", now=11)
 
+    def test_only_owner_can_abandon_pending_claim(self):
+        decision = self.ledger.claim("key-abandon", self.fingerprint, now=10)
+        stale = replace(decision.lease, owner="another-owner")
+        with self.assertRaises(LostLease):
+            self.ledger.abandon(stale)
+        self.assertIs(
+            self.ledger.claim("key-abandon", self.fingerprint).kind,
+            DecisionKind.IN_PROGRESS,
+        )
+
+        self.ledger.abandon(decision.lease)
+        retry = self.ledger.claim("key-abandon", self.fingerprint, now=20)
+        self.assertIs(retry.kind, DecisionKind.NEW)
+        self.assertIsNot(retry.lease.owner, decision.lease.owner)
+
+    def test_completed_claim_cannot_be_abandoned(self):
+        decision = self.ledger.claim("key-done", self.fingerprint, now=10)
+        self.ledger.complete(decision.lease, status=200, headers={}, body=b"ok", now=11)
+        with self.assertRaises(LostLease):
+            self.ledger.abandon(decision.lease)
+        replay = self.ledger.claim("key-done", self.fingerprint)
+        self.assertIs(replay.kind, DecisionKind.REPLAY)
+        self.assertEqual(replay.response.body, b"ok")
+
     def test_fractional_status_does_not_complete_pending_claim(self):
         decision = self.ledger.claim("key-3", self.fingerprint, now=10)
         with self.assertRaises(ValueError):
