@@ -122,6 +122,19 @@ class IdempotencyLedgerTests(unittest.TestCase):
             request_fingerprint("get", "/orders", b""),
         )
 
+    def test_invalid_inputs_are_rejected_before_touching_storage(self):
+        with self.assertRaises(ValueError):
+            SQLiteIdempotencyLedger(":memory:")
+        with self.assertRaises(ValueError):
+            self.ledger.claim("", self.fingerprint)
+        with self.assertRaises(ValueError):
+            self.ledger.claim("key-empty-fp", "")
+        with self.assertRaises(TypeError):
+            request_fingerprint("POST", "/orders", "not-bytes")
+        self.assertIs(
+            self.ledger.claim("key-empty-fp", self.fingerprint).kind, DecisionKind.NEW
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
