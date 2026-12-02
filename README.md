@@ -37,6 +37,7 @@ Completed requests replay the stored status, headers, and body. A duplicate whil
 - Response bytes are replayed without JSON re-serialization.
 - Non-integer HTTP statuses are rejected before a claim is completed.
 - Response header names and values must be strings before a claim is completed.
+- Non-string request method, target, or principal values are rejected when building a fingerprint.
 
 ## Install
 

@@ -122,6 +122,16 @@ class IdempotencyLedgerTests(unittest.TestCase):
             request_fingerprint("get", "/orders", b""),
         )
 
+    def test_fingerprint_rejects_non_string_components(self):
+        for args, kwargs in (
+            ((None, "/orders", b""), {}),
+            (("POST", 7, b""), {}),
+            (("POST", "/orders", b""), {"principal": None}),
+        ):
+            with self.subTest(args=args, kwargs=kwargs):
+                with self.assertRaises(TypeError):
+                    request_fingerprint(*args, **kwargs)
+
     def test_invalid_inputs_are_rejected_before_touching_storage(self):
         with self.assertRaises(ValueError):
             SQLiteIdempotencyLedger(":memory:")

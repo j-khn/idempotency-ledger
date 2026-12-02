@@ -50,6 +50,9 @@ def request_fingerprint(
     *,
     principal: str = "",
 ) -> str:
+    for name, value in (("method", method), ("target", target), ("principal", principal)):
+        if not isinstance(value, str):
+            raise TypeError(f"{name} must be a string")
     if not isinstance(body, bytes):
         raise TypeError("body must be bytes")
     # HTTP method tokens are case-sensitive, so preserve the caller's exact token.
