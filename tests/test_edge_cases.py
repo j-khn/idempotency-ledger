@@ -132,6 +132,17 @@ class IdempotencyLedgerTests(unittest.TestCase):
                 with self.assertRaises(TypeError):
                     request_fingerprint(*args, **kwargs)
 
+    def test_claim_rejects_non_string_key_or_fingerprint(self):
+        # SQLite's TEXT affinity would store 12345 as "12345", so a retry that
+        # passes the same int again would compare unequal and look like key reuse.
+        for key, fingerprint in (("key-int-fp", 12345), (7, self.fingerprint)):
+            with self.subTest(key=key, fingerprint=fingerprint):
+                with self.assertRaises(TypeError):
+                    self.ledger.claim(key, fingerprint)
+        self.assertIs(
+            self.ledger.claim("key-int-fp", self.fingerprint).kind, DecisionKind.NEW
+        )
+
     def test_invalid_inputs_are_rejected_before_touching_storage(self):
         with self.assertRaises(ValueError):
             SQLiteIdempotencyLedger(":memory:")

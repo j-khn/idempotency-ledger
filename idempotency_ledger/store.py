@@ -86,6 +86,9 @@ class SQLiteIdempotencyLedger:
         return connection
 
     def claim(self, key: str, fingerprint: str, *, now: float | None = None) -> Decision:
+        for name, value in (("key", key), ("fingerprint", fingerprint)):
+            if not isinstance(value, str):
+                raise TypeError(f"{name} must be a string")
         if not key or not fingerprint:
             raise ValueError("key and fingerprint must not be empty")
         current = time.time() if now is None else now

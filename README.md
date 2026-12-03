@@ -38,6 +38,7 @@ Completed requests replay the stored status, headers, and body. A duplicate whil
 - Non-integer HTTP statuses are rejected before a claim is completed.
 - Response header names and values must be strings before a claim is completed.
 - Non-string request method, target, or principal values are rejected when building a fingerprint.
+- Non-string keys or fingerprints are rejected by `claim`, so a retry cannot be misreported as key reuse after SQLite coerces the value.
 
 ## Install
 
