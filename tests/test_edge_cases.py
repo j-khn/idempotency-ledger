@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+import os
 import tempfile
 import unittest
 from dataclasses import replace
@@ -115,6 +116,35 @@ class IdempotencyLedgerTests(unittest.TestCase):
         self.assertNotEqual(base, request_fingerprint("PUT", "/orders", b"same", principal="a"))
         self.assertNotEqual(base, request_fingerprint("POST", "/other", b"same", principal="a"))
         self.assertNotEqual(base, request_fingerprint("POST", "/orders", b"same", principal="b"))
+
+    def test_relative_path_stays_anchored_after_chdir(self):
+        original_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workdir = root / "work"
+            elsewhere = root / "elsewhere"
+            workdir.mkdir()
+            elsewhere.mkdir()
+            try:
+                os.chdir(workdir)
+                ledger = SQLiteIdempotencyLedger("data/ledger.sqlite3")
+                expected_path = (workdir / "data/ledger.sqlite3").resolve()
+                first = ledger.claim("key", self.fingerprint, now=1)
+
+                os.chdir(elsewhere)
+                self.assertIs(
+                    ledger.claim("key", self.fingerprint, now=2).kind,
+                    DecisionKind.IN_PROGRESS,
+                )
+                ledger.complete(first.lease, status=201, headers={}, body=b"ok", now=3)
+                replay = ledger.claim("key", self.fingerprint, now=4)
+
+                self.assertEqual(ledger.path, str(expected_path))
+                self.assertEqual(replay.response.body, b"ok")
+                self.assertTrue(expected_path.exists())
+                self.assertFalse((elsewhere / "data/ledger.sqlite3").exists())
+            finally:
+                os.chdir(original_cwd)
 
     def test_fingerprint_preserves_case_sensitive_method_token(self):
         self.assertNotEqual(

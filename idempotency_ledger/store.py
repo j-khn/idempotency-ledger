@@ -63,9 +63,10 @@ def request_fingerprint(
 
 class SQLiteIdempotencyLedger:
     def __init__(self, path: str | Path):
-        self.path = str(path)
-        if self.path == ":memory:":
+        raw_path = str(path)
+        if raw_path == ":memory:":
             raise ValueError("use a file path so claims survive across connections")
+        self.path = str(Path(raw_path).resolve())
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         connection = self._connection()
         try:
