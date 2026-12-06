@@ -91,6 +91,23 @@ class IdempotencyLedgerTests(unittest.TestCase):
         replay = self.ledger.claim("key-3", self.fingerprint)
         self.assertEqual(replay.response.status, 201)
 
+    def test_out_of_range_status_does_not_complete_pending_claim(self):
+        decision = self.ledger.claim("key-range", self.fingerprint, now=10)
+        for status in (99, 600, True, "200", None):
+            with self.subTest(status=status):
+                with self.assertRaises(ValueError):
+                    self.ledger.complete(
+                        decision.lease, status=status, headers={}, body=b"ok", now=11
+                    )
+                self.assertIs(
+                    self.ledger.claim("key-range", self.fingerprint).kind,
+                    DecisionKind.IN_PROGRESS,
+                )
+        self.ledger.complete(decision.lease, status=100, headers={}, body=b"ok", now=12)
+        replay = self.ledger.claim("key-range", self.fingerprint)
+        self.assertIs(replay.kind, DecisionKind.REPLAY)
+        self.assertEqual(replay.response.status, 100)
+
     def test_non_string_headers_do_not_complete_pending_claim(self):
         decision = self.ledger.claim("key-4", self.fingerprint, now=10)
         for headers in ({"retry-after": 1}, {1: "retry-after"}):
