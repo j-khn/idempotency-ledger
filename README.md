@@ -5,6 +5,7 @@
 A small SQLite primitive for predictable HTTP retries.
 
 A client may time out after the server commits a payment or order. This ledger claims an idempotency key, binds it to a request fingerprint, and stores response bytes for replay.
+Relative database paths are resolved when the ledger is created, so changing the process working directory later will not redirect operations to a different database.
 
 ## ✨ Example
 
