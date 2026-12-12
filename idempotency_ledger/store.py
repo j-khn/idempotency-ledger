@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import Enum
 import hashlib
 import json
+import math
 from pathlib import Path
 import secrets
 import sqlite3
@@ -92,7 +93,7 @@ class SQLiteIdempotencyLedger:
                 raise TypeError(f"{name} must be a string")
         if not key or not fingerprint:
             raise ValueError("key and fingerprint must not be empty")
-        current = time.time() if now is None else now
+        current = self._current_time(now)
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")
@@ -147,7 +148,7 @@ class SQLiteIdempotencyLedger:
             for name, value in response_headers.items()
         ):
             raise TypeError("header names and values must be strings")
-        current = time.time() if now is None else now
+        current = self._current_time(now)
         serialized = json.dumps(response_headers, sort_keys=True, separators=(",", ":"))
         connection = self._connection()
         try:
@@ -184,3 +185,17 @@ class SQLiteIdempotencyLedger:
             raise
         finally:
             connection.close()
+
+    @staticmethod
+    def _current_time(now: float | None) -> float:
+        if now is None:
+            return time.time()
+        if type(now) not in (int, float):
+            raise TypeError("now must be a number")
+        try:
+            current = float(now)
+        except OverflowError as error:
+            raise ValueError("now must be finite") from error
+        if not math.isfinite(current):
+            raise ValueError("now must be finite")
+        return current

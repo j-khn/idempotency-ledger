@@ -157,6 +157,36 @@ class IdempotencyLedgerTests(unittest.TestCase):
         replay = self.ledger.claim("key-body", self.fingerprint)
         self.assertEqual(replay.response.body, b"{}")
 
+    def test_non_finite_timestamps_do_not_change_claim_state(self):
+        invalid_times = (float("nan"), float("inf"), float("-inf"), 10**1000)
+        for index, now in enumerate(invalid_times):
+            with self.subTest(operation="claim", now=now):
+                with self.assertRaises(ValueError):
+                    self.ledger.claim(f"key-invalid-time-{index}", self.fingerprint, now=now)
+                retry = self.ledger.claim(
+                    f"key-invalid-time-{index}", self.fingerprint, now=10
+                )
+                self.assertIs(retry.kind, DecisionKind.NEW)
+
+        decision = self.ledger.claim("key-complete-time", self.fingerprint, now=10)
+        for now in invalid_times:
+            with self.subTest(operation="complete", now=now):
+                with self.assertRaises(ValueError):
+                    self.ledger.complete(
+                        decision.lease, status=200, headers={}, body=b"ok", now=now
+                    )
+                self.assertIs(
+                    self.ledger.claim("key-complete-time", self.fingerprint).kind,
+                    DecisionKind.IN_PROGRESS,
+                )
+
+        self.ledger.complete(
+            decision.lease, status=200, headers={}, body=b"ok", now=11
+        )
+        replay = self.ledger.claim("key-complete-time", self.fingerprint, now=12)
+        self.assertIs(replay.kind, DecisionKind.REPLAY)
+        self.assertEqual(replay.response.body, b"ok")
+
     def test_fingerprint_includes_method_target_and_principal(self):
         base = request_fingerprint("POST", "/orders", b"same", principal="a")
         self.assertNotEqual(base, request_fingerprint("PUT", "/orders", b"same", principal="a"))
