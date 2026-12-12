@@ -138,6 +138,25 @@ class IdempotencyLedgerTests(unittest.TestCase):
         replay = self.ledger.claim("key-4", self.fingerprint)
         self.assertEqual(replay.response.headers, {"retry-after": "1"})
 
+    def test_non_bytes_body_does_not_complete_pending_claim(self):
+        # A str body is a common mistake (e.g. json.dumps without .encode()); it must
+        # not be stored, or replay would return something other than the sent bytes.
+        decision = self.ledger.claim("key-body", self.fingerprint, now=10)
+        for body in ("{}", None):
+            with self.subTest(body=body):
+                with self.assertRaises(TypeError):
+                    self.ledger.complete(
+                        decision.lease, status=200, headers={}, body=body, now=11
+                    )
+                self.assertIs(
+                    self.ledger.claim("key-body", self.fingerprint).kind,
+                    DecisionKind.IN_PROGRESS,
+                )
+
+        self.ledger.complete(decision.lease, status=200, headers={}, body=b"{}", now=12)
+        replay = self.ledger.claim("key-body", self.fingerprint)
+        self.assertEqual(replay.response.body, b"{}")
+
     def test_fingerprint_includes_method_target_and_principal(self):
         base = request_fingerprint("POST", "/orders", b"same", principal="a")
         self.assertNotEqual(base, request_fingerprint("PUT", "/orders", b"same", principal="a"))
