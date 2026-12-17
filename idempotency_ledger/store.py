@@ -64,10 +64,18 @@ def request_fingerprint(
 
 class SQLiteIdempotencyLedger:
     def __init__(self, path: str | Path):
+        # Validate before touching the filesystem: str(None) would otherwise
+        # silently create a database file literally named "None".
+        if not isinstance(path, (str, Path)):
+            raise TypeError("path must be a str or pathlib.Path")
         raw_path = str(path)
         if raw_path == ":memory:":
             raise ValueError("use a file path so claims survive across connections")
+        if not raw_path:
+            raise ValueError("path must not be empty")
         self.path = str(Path(raw_path).resolve())
+        if Path(self.path).is_dir():
+            raise ValueError("path must name a file, not a directory")
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         connection = self._connection()
         try:

@@ -276,6 +276,23 @@ class IdempotencyLedgerTests(unittest.TestCase):
             self.ledger.claim("key-empty-fp", self.fingerprint).kind, DecisionKind.NEW
         )
 
+    def test_constructor_rejects_invalid_paths_before_creating_files(self):
+        original_cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as directory:
+            try:
+                os.chdir(directory)
+                with self.assertRaises(TypeError):
+                    SQLiteIdempotencyLedger(None)
+                with self.assertRaises(ValueError):
+                    SQLiteIdempotencyLedger("")
+                with self.assertRaises(ValueError):
+                    SQLiteIdempotencyLedger(".")
+                with self.assertRaises(ValueError):
+                    SQLiteIdempotencyLedger(Path(directory))
+                self.assertEqual(os.listdir(directory), [])
+            finally:
+                os.chdir(original_cwd)
+
 
 if __name__ == "__main__":
     unittest.main()
