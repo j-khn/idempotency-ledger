@@ -146,6 +146,8 @@ class SQLiteIdempotencyLedger:
         body: bytes,
         now: float | None = None,
     ) -> None:
+        if not isinstance(lease, Lease):
+            raise TypeError("lease must be the Lease returned by claim")
         if not isinstance(status, int) or not 100 <= status <= 599:
             raise ValueError("status must be an integer HTTP status code")
         if not isinstance(body, bytes):
@@ -177,6 +179,8 @@ class SQLiteIdempotencyLedger:
             connection.close()
 
     def abandon(self, lease: Lease) -> None:
+        if not isinstance(lease, Lease):
+            raise TypeError("lease must be the Lease returned by claim")
         connection = self._connection()
         try:
             connection.execute("BEGIN IMMEDIATE")

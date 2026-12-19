@@ -263,6 +263,23 @@ class IdempotencyLedgerTests(unittest.TestCase):
             self.ledger.claim("key-int-fp", self.fingerprint).kind, DecisionKind.NEW
         )
 
+    def test_complete_and_abandon_reject_non_lease_before_touching_storage(self):
+        decision = self.ledger.claim("key-non-lease", self.fingerprint)
+        for lease in (None, {"key": "key-non-lease"}):
+            with self.subTest(lease=lease):
+                with self.assertRaises(TypeError):
+                    self.ledger.complete(lease, status=200, headers={}, body=b"ok")
+                with self.assertRaises(TypeError):
+                    self.ledger.abandon(lease)
+        self.assertIs(
+            self.ledger.claim("key-non-lease", self.fingerprint).kind,
+            DecisionKind.IN_PROGRESS,
+        )
+        self.ledger.complete(decision.lease, status=200, headers={}, body=b"ok")
+        replay = self.ledger.claim("key-non-lease", self.fingerprint)
+        self.assertIs(replay.kind, DecisionKind.REPLAY)
+        self.assertEqual(replay.response.body, b"ok")
+
     def test_invalid_inputs_are_rejected_before_touching_storage(self):
         with self.assertRaises(ValueError):
             SQLiteIdempotencyLedger(":memory:")

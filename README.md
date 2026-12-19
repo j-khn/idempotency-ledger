@@ -35,6 +35,7 @@ Completed requests replay the stored status, headers, and body. A duplicate whil
 - Reusing a key with a different request fingerprint is rejected.
 - A process crash leaves an inspectable pending row instead of silently repeating unknown work.
 - Only the claim owner can complete or abandon a pending row.
+- `complete` and `abandon` require the `Lease` returned by `claim`; any other value, such as `None` from a replay decision, raises `TypeError` before storage is touched.
 - Response bytes are replayed without JSON re-serialization.
 - Non-integer HTTP statuses are rejected before a claim is completed.
 - Response header names and values must be strings before a claim is completed.
